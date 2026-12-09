@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Motor Control Portal | Bhumish Panchal</title>
+<link rel="icon" type="image/png" href="assets/bp_logo_favicon.png">
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<style>
+  :root{
+    --bg:#0b1120;--card:#131c31;--card2:#18233c;--border:#263452;
+    --text:#f1f5f9;--muted:#94a3b8;--cyan:#38bdf8;--green:#10b981;
+    --red:#ef4444;--amber:#f59e0b;--blue:#3b82f6;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);padding:14px;line-height:1.4;min-height:100vh}
+  .wrap{max-width:1060px;margin:0 auto}
+  .login-wrap{max-width:440px;margin:48px auto;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:24px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+  .login-wrap h1{font-size:20px;color:var(--cyan);margin-bottom:6px}
+  .login-wrap p{font-size:13px;color:var(--muted);margin-bottom:18px}
+  .fld{margin-bottom:12px}
+  .fld label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;font-weight:600}
+  .fld input[type=text],.fld input[type=password],.fld input[type=number]{
+    width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--border);
+    background:var(--card2);color:#fff;font-size:14px;outline:none
+  }
+  .fld input:focus{border-color:var(--cyan)}
+  .chk-row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:10px 0 16px}
+  .err-msg{color:#f87171;font-size:12px;margin-top:10px;display:none}
+
+  .header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:15px 18px;margin-bottom:14px}
+  .brand h1{font-size:18px;font-weight:700;color:var(--cyan)}
+  .brand p{font-size:12px;color:var(--muted);margin-top:2px}
+  .pills{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .pill{font-size:12px;font-weight:600;padding:6px 11px;border-radius:999px;background:var(--card2);border:1px solid var(--border);display:inline-flex;align-items:center;gap:6px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+  .dot.ok{background:var(--green);box-shadow:0 0 8px var(--green)}
+  .dot.warn{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+  .dot.bad{background:var(--red);box-shadow:0 0 8px var(--red)}
+
+  .rtc-banner{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 18px;margin-bottom:14px}
+  @media(max-width:720px){.rtc-banner{grid-template-columns:1fr}}
+  .clk-box{background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:10px 14px}
+  .clk-lbl{font-size:11px;text-transform:uppercase;color:var(--muted);letter-spacing:.5px;display:flex;justify-content:space-between;align-items:center}
+  .clk-val{font-size:24px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;margin-top:4px}
+
+  .sec-hdr{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--cyan);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px}
+  .metric-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:6px}
+  .metric-val{font-size:26px;font-weight:700;color:#fff}
+  .metric-unit{font-size:13px;color:var(--cyan);margin-left:3px;font-weight:600}
+  .metric-sub{font-size:11px;color:var(--muted);margin-top:6px}
+  .bar-bg{height:6px;background:#0f172a;border-radius:99px;margin-top:8px;overflow:hidden}
+  .bar-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--blue),var(--cyan));transition:width .4s ease}
+
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+  @media(max-width:820px){.two-col{grid-template-columns:1fr}}
+  .io-list{display:grid;gap:10px}
+  .io-row{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+  .io-name{font-size:13px;font-weight:600}
+  .io-pin{font-size:11px;color:var(--muted)}
+  .badge{font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;text-transform:uppercase}
+  .b-on{background:rgba(16,185,129,.18);color:#34d399;border:1px solid rgba(16,185,129,.4)}
+  .b-off{background:rgba(148,163,184,.12);color:#cbd5e1;border:1px solid rgba(148,163,184,.25)}
+  .b-full{background:rgba(56,189,248,.18);color:#38bdf8;border:1px solid rgba(56,189,248,.45)}
+  .b-warn{background:rgba(245,158,11,.18);color:#fbbf24;border:1px solid rgba(245,158,11,.45)}
+  .b-err{background:rgba(239,68,68,.18);color:#f87171;border:1px solid rgba(239,68,68,.45)}
+
+  .sw-wrap{display:flex;align-items:center;gap:9px}
+  .switch{position:relative;display:inline-block;width:52px;height:28px;flex-shrink:0}
+  .switch input{opacity:0;width:0;height:0}
+  .slider{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:#334155;border:1px solid #475569;transition:.25s;border-radius:34px}
+  .slider:before{position:absolute;content:"";height:20px;width:20px;left:3px;bottom:3px;background:#f8fafc;transition:.25s;border-radius:50%}
+  input:checked + .slider{background:#059669;border-color:#10b981}
+  input.red-sw:checked + .slider{background:#dc2626;border-color:#ef4444}
+  input.amb-sw:checked + .slider{background:#d97706;border-color:#f59e0b}
+  input.blu-sw:checked + .slider{background:#0284c7;border-color:#38bdf8}
+  input:checked + .slider:before{transform:translateX(24px)}
+
+  button,a.btn-link{border:none;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:600;cursor:pointer;color:#fff;background:#334155;transition:.15s;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+  button:hover,a.btn-link:hover{filter:brightness(1.12)}
+  button:active{transform:scale(.97)}
+  .btn-b{background:#0284c7}.btn-g{background:#059669}.btn-a{background:#d97706}.btn-r{background:#dc2626}
+  .btn-lg{padding:12px 16px;font-size:13px;border-radius:10px}
+
+  .hil-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:8px}
+  .hil-item{background:var(--card2);border:1px solid var(--border);border-radius:9px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px}
+  .chart-box{background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px}
+  svg{width:100%;height:130px;display:block}
+  .console{background:#070b14;border:1px solid var(--border);border-radius:10px;padding:10px;font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#93c5fd;overflow-x:auto;white-space:nowrap}
+  .log-list{max-height:110px;overflow-y:auto;margin-top:8px;font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--muted)}
+  .log-list div{padding:2px 0;border-bottom:1px dashed #1e293b}
+</style>
+</head>
+<body>
+
+<!-- Password / HiveMQ Cloud Auth Gate -->
+<div id="loginView" class="login-wrap">
+  <h1>Motor Controller Cloud Access</h1>
+  <p>Enter your HiveMQ Cloud MQTT credentials to connect securely to your home pump controller from anywhere.</p>
+  <form id="loginForm" onsubmit="return handleLogin(event)">
+    <div class="fld">
+      <label for="mHost">HiveMQ Cluster Host</label>
+      <input id="mHost" type="text" placeholder="xxxxxxxx.s1.eu.hivemq.cloud" required>
+    </div>
+    <div class="fld">
+      <label for="mPort">WebSocket TLS Port</label>
+      <input id="mPort" type="number" value="8884" required>
+    </div>
+    <div class="fld">
+      <label for="mUser">MQTT Username</label>
+      <input id="mUser" type="text" placeholder="Username" required>
+    </div>
+    <div class="fld">
+      <label for="mPass">MQTT Password</label>
+      <input id="mPass" type="password" placeholder="Password" required>
+    </div>
+    <div class="chk-row">
+      <input id="mSave" type="checkbox" checked>
+      <label for="mSave">Remember credentials on this browser</label>
+    </div>
+    <div style="display:flex;gap:10px">
+      <button type="submit" class="btn-b btn-lg" style="flex:1">Connect Dashboard</button>
+      <a href="index.html" class="btn-link btn-lg" style="background:#334155">Back</a>
+    </div>
+    <div id="loginErr" class="err-msg"></div>
+  </form>
+</div>
+
+<!-- Live Dashboard View -->
+<div id="dashView" class="wrap" style="display:none">
+  <div class="header">
+    <div class="brand">
+      <h1>Smart Water Motor Controller &bull; Cloud Dashboard</h1>
+      <p>bhumishpanchal.com &harr; HiveMQ Cloud TLS &harr; ESP8266 &harr; Arduino Uno</p>
+    </div>
+    <div class="pills">
+      <div class="pill"><span id="mqttDot" class="dot warn"></span><span id="mqttTxt">MQTT: CONNECTING</span></div>
+      <div class="pill"><span id="unoDot" class="dot warn"></span><span id="unoLinkTxt">UNO: WAITING</span></div>
+      <div class="pill"><span id="wifiTxt">WiFi: --</span></div>
+      <button class="btn-r" onclick="lockAndLogout()">Lock</button>
+      <a href="index.html" class="btn-link">Site</a>
+    </div>
+  </div>
+
+  <!-- DS3231 RTC vs Computer Time Sync Card -->
+  <div class="rtc-banner">
+    <div class="clk-box">
+      <div class="clk-lbl"><span>DS3231 RTC Time (Hardware)</span><span id="rtcBadge" class="badge b-off">--</span></div>
+      <div class="clk-val" id="rtcTxt">--:--:-- --</div>
+    </div>
+    <div class="clk-box">
+      <div class="clk-lbl"><span>Computer / Phone Current Time</span><span class="badge b-full">LIVE CLOCK</span></div>
+      <div class="clk-val" id="pcTimeTxt">--:--:--</div>
+    </div>
+    <button class="btn-b btn-lg" onclick="syncClock()">Set RTC to Computer Time</button>
+  </div>
+
+  <!-- PZEM-004T Energy Meter Section -->
+  <div class="card" style="margin-bottom:14px">
+    <div class="sec-hdr">
+      <span>PZEM-004T V4.0 Energy Meter (D12 RX / D11 TX)</span>
+      <span id="pzemBadge" class="badge b-warn">PZEM: WAITING</span>
+    </div>
+    <div class="grid">
+      <div class="card" style="background:var(--card2)">
+        <div class="metric-lbl">AC Voltage</div>
+        <div><span id="vVal" class="metric-val">--</span><span class="metric-unit">V</span></div>
+        <div class="bar-bg"><div id="vBar" class="bar-fill"></div></div>
+      </div>
+      <div class="card" style="background:var(--card2)">
+        <div class="metric-lbl">Current</div>
+        <div><span id="iVal" class="metric-val">--</span><span class="metric-unit">A</span></div>
+        <div class="bar-bg"><div id="iBar" class="bar-fill"></div></div>
+      </div>
+      <div class="card" style="background:var(--card2)">
+        <div class="metric-lbl">Active Power</div>
+        <div><span id="pVal" class="metric-val">--</span><span class="metric-unit">W</span></div>
+        <div class="bar-bg"><div id="pBar" class="bar-fill"></div></div>
+        <div class="metric-sub" id="pSub">Water &ge;300W | Dry &lt;250W</div>
+      </div>
+      <div class="card" style="background:var(--card2)">
+        <div class="metric-lbl">Energy</div>
+        <div><span id="eVal" class="metric-val">--</span><span class="metric-unit">kWh</span></div>
+      </div>
+      <div class="card" style="background:var(--card2)">
+        <div class="metric-lbl">Frequency</div>
+        <div><span id="fVal" class="metric-val">--</span><span class="metric-unit">Hz</span></div>
+      </div>
+      <div class="card" style="background:var(--card2)">
+        <div class="metric-lbl">Power Factor</div>
+        <div><span id="pfVal" class="metric-val">--</span></div>
+        <div class="bar-bg"><div id="pfBar" class="bar-fill"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sliders & Sensors -->
+  <div class="two-col">
+    <div class="card">
+      <div class="sec-hdr"><span>Output Sliders (All ON / OFF Controls)</span></div>
+      <div class="io-list">
+        <div class="io-row">
+          <div><div class="io-name">30A Power Relay <span class="io-pin">(D7 / 230V)</span></div></div>
+          <div class="sw-wrap">
+            <span id="relayBadge" class="badge b-off">OFF</span>
+            <label class="switch"><input id="swRelay" type="checkbox" onchange="toggleSlider('relay',this.checked)"><span class="slider"></span></label>
+          </div>
+        </div>
+        <div class="io-row">
+          <div><div class="io-name">Green Pilot LED <span class="io-pin">(D5)</span></div></div>
+          <div class="sw-wrap">
+            <span id="ledGBadge" class="badge b-off">OFF</span>
+            <label class="switch"><input id="swLedG" type="checkbox" onchange="toggleSlider('ledg',this.checked)"><span class="slider"></span></label>
+          </div>
+        </div>
+        <div class="io-row">
+          <div><div class="io-name">Red Pilot LED <span class="io-pin">(D6)</span></div></div>
+          <div class="sw-wrap">
+            <span id="ledRBadge" class="badge b-off">OFF</span>
+            <label class="switch"><input id="swLedR" class="red-sw" type="checkbox" onchange="toggleSlider('ledr',this.checked)"><span class="slider"></span></label>
+          </div>
+        </div>
+        <div class="io-row">
+          <div><div class="io-name">Piezo Buzzer <span class="io-pin">(D8)</span></div></div>
+          <div class="sw-wrap">
+            <span id="buzBadge" class="badge b-off">OFF</span>
+            <label class="switch"><input id="swBuz" class="amb-sw" type="checkbox" onchange="toggleSlider('buz',this.checked)"><span class="slider"></span></label>
+          </div>
+        </div>
+        <div class="io-row">
+          <div><div class="io-name">NodeMCU Blue LED <span class="io-pin">(ESP D4)</span></div></div>
+          <div class="sw-wrap">
+            <span id="espLedBadge" class="badge b-off">OFF</span>
+            <label class="switch"><input id="swEsp" class="blu-sw" type="checkbox" onchange="toggleSlider('esp',this.checked)"><span class="slider"></span></label>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
+        <button class="btn-a" onclick="sendCmd('twinkle')">Play Twinkle (12s)</button>
+        <button class="btn-b" onclick="sendCmd('buzzer')">Short Beep</button>
+        <button class="btn-g" onclick="sendCmd('eeprom')">Test EEPROM</button>
+        <button class="btn-b" onclick="sendCmd('lcd_test')">Test 20x4 LCD</button>
+        <button class="btn-b" onclick="sendCmd('ping')">Ping Arduino</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-hdr"><span>Live Inputs &amp; 60s Power/Voltage Chart</span></div>
+      <div class="io-list" style="margin-bottom:12px">
+        <div class="io-row">
+          <div class="io-name">Tank Float Switch <span class="io-pin">(D3)</span></div>
+          <span id="tankBadge" class="badge b-off">--</span>
+        </div>
+        <div class="io-row">
+          <div class="io-name">Green Push Button <span class="io-pin">(D2)</span></div>
+          <span id="btnGBadge" class="badge b-off">IDLE</span>
+        </div>
+        <div class="io-row">
+          <div class="io-name">Red Push Button <span class="io-pin">(D4)</span></div>
+          <span id="btnRBadge" class="badge b-off">IDLE</span>
+        </div>
+      </div>
+
+      <div class="chart-box">
+        <svg id="trendSvg" viewBox="0 0 500 130" preserveAspectRatio="none">
+          <line x1="0" y1="33" x2="500" y2="33" stroke="#1e293b" stroke-width="1"/>
+          <line x1="0" y1="65" x2="500" y2="65" stroke="#1e293b" stroke-width="1"/>
+          <line x1="0" y1="98" x2="500" y2="98" stroke="#1e293b" stroke-width="1"/>
+          <polyline id="vLine" fill="none" stroke="#3b82f6" stroke-width="2" points=""/>
+          <polyline id="pLine" fill="none" stroke="#10b981" stroke-width="2.5" points=""/>
+        </svg>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted)">
+        <span><span style="color:#10b981">&#9632;</span> Power (0-1000W)</span>
+        <span><span style="color:#3b82f6">&#9632;</span> Voltage (180-260V)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9-Module Hardware Status -->
+  <div class="card" style="margin-bottom:14px">
+    <div class="sec-hdr"><span>All Hardware Status</span></div>
+    <div class="hil-grid" id="hilGrid"></div>
+  </div>
+
+  <!-- UART/MQTT Console -->
+  <div class="card">
+    <div class="sec-hdr">
+      <span>Cloud &amp; UART Link Monitor</span>
+      <span style="font-size:11px;color:var(--muted);font-weight:400">
+        RX Packets: <b id="rxCnt" style="color:#fff">0</b> &bull;
+        TX Packets: <b id="txCnt" style="color:#fff">0</b> &bull;
+        Uno Up: <b id="unoUp" style="color:#fff">--</b> &bull;
+        ESP Up: <b id="espUp" style="color:#fff">--</b>
+      </span>
+    </div>
+    <div class="console" id="rawTxt">Waiting for MQTT telemetry from ESP8266...</div>
+    <div class="console" id="ackTxt" style="margin-top:6px;color:#34d399">Last ACK: --</div>
+    <div class="log-list" id="logBox"></div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY='bp_motor_mqtt_cfg_v1';
+const TOPIC_TEL='bhumish/motor/telemetry';
+const TOPIC_CMD='bhumish/motor/cmd';
+const TOPIC_ACK='bhumish/motor/ack';
+
+const pHist=[], vHist=[];
+const hilNames=[
+  '1. Green LED (D5)','2. Red LED (D6)','3. Buzzer (D8)',
+  '4. 30A Relay (D7)','5. Float Switch (D3)','6. DS3231 RTC (0x68)',
+  '7. PZEM-004T Meter','8. ESP8266 Link','9. Arduino EEPROM'
+];
+let client=null, lastTelRecvAt=0, lockUntil=0;
+
+function updatePcClock(){
+  document.getElementById('pcTimeTxt').textContent=new Date().toLocaleTimeString();
+}
+setInterval(updatePcClock,1000);
+updatePcClock();
+
+function addLog(msg){
+  const b=document.getElementById('logBox');
+  const d=document.createElement('div');
+  d.textContent='['+new Date().toLocaleTimeString()+'] '+msg;
+  b.prepend(d);
+  while(b.children.length>30)b.removeChild(b.lastChild);
+}
+function setBadge(id,txt,cls){
+  const el=document.getElementById(id);
+  el.textContent=txt;
+  el.className='badge '+cls;
+}
+function drawChart(){
+  const toPts=(arr,min,max)=>{
+    if(arr.length<2)return '';
+    return arr.map((val,idx)=>{
+      const x=(idx/(Math.max(arr.length-1,1)))*500;
+      const cl=Math.max(min,Math.min(max,val));
+      const y=125-((cl-min)/(max-min))*115;
+      return x.toFixed(1)+','+y.toFixed(1);
+    }).join(' ');
+  };
+  document.getElementById('vLine').setAttribute('points',toPts(vHist,180,260));
+  document.getElementById('pLine').setAttribute('points',toPts(pHist,0,1000));
+}
+function renderHil(mask){
+  const g=document.getElementById('hilGrid');
+  let html='';
+  for(let idx=0;idx<hilNames.length;idx++){
+    const ch=(mask&&mask[idx])?mask[idx]:'-';
+    const lbl=ch==='P'?'OK':(ch==='F'?'FAIL':'WAIT');
+    const cls=ch==='P'?'b-on':(ch==='F'?'b-err':'b-off');
+    html+=`<div class="hil-item"><span>${hilNames[idx]}</span><span class="badge ${cls}">${lbl}</span></div>`;
+  }
+  g.innerHTML=html;
+}
+renderHil('---------');
+
+function applyTelemetry(d){
+  lastTelRecvAt=Date.now();
+  document.getElementById('wifiTxt').textContent=d.ip+' ('+d.rssi+' dBm)';
+  document.getElementById('rxCnt').textContent=d.rxCount;
+  document.getElementById('txCnt').textContent=d.txCount;
+  document.getElementById('unoUp').textContent=d.unoUptime+'s';
+  document.getElementById('espUp').textContent=d.espUptime+'s';
+  document.getElementById('rawTxt').textContent=d.raw||'--';
+  document.getElementById('ackTxt').textContent='Last ACK: '+(d.lastAck||'--');
+
+  document.getElementById('rtcTxt').textContent=d.rtc;
+  if(d.rtc==='NO_RTC')setBadge('rtcBadge','NO RTC (NAK)','b-err');
+  else if(d.rtc==='--:--:--')setBadge('rtcBadge','WAITING','b-off');
+  else setBadge('rtcBadge','RTC ONLINE','b-on');
+
+  const dot=document.getElementById('unoDot'),utxt=document.getElementById('unoLinkTxt');
+  if(d.rxCount===0){dot.className='dot warn';utxt.textContent='UNO: WAITING';}
+  else if(d.unoOnline){dot.className='dot ok';utxt.textContent='UNO: ONLINE';}
+  else{dot.className='dot bad';utxt.textContent='UNO: STALE';}
+
+  document.getElementById('vVal').textContent=d.v;
+  document.getElementById('iVal').textContent=d.i;
+  document.getElementById('pVal').textContent=d.p;
+  document.getElementById('eVal').textContent=d.e;
+  document.getElementById('fVal').textContent=d.f;
+  document.getElementById('pfVal').textContent=d.pf;
+
+  if(d.v==='ERR') setBadge('pzemBadge','NO REPLY (Check 230V & D12/D11)','b-err');
+  else if(d.v==='--') setBadge('pzemBadge','WAITING FOR UNO','b-warn');
+  else setBadge('pzemBadge','LIVE OK','b-on');
+
+  const vf=parseFloat(d.v), inf=parseFloat(d.i), pf=parseFloat(d.p), pff=parseFloat(d.pf);
+  document.getElementById('vBar').style.width=(isNaN(vf)?0:Math.min(100,Math.max(0,(vf-150)/1.2)))+'%';
+  document.getElementById('iBar').style.width=(isNaN(inf)?0:Math.min(100,(inf/6.0)*100))+'%';
+  document.getElementById('pBar').style.width=(isNaN(pf)?0:Math.min(100,(pf/800)*100))+'%';
+  document.getElementById('pfBar').style.width=(isNaN(pff)?0:Math.min(100,pff*100))+'%';
+
+  const pSub=document.getElementById('pSub');
+  if(!isNaN(pf)){
+    pSub.textContent=pf>=300?'WATER FLOWING (>=300W)':(pf>20?'LOW LOAD / DRY (<250W)':'MOTOR IDLE (0W)');
+    pHist.push(pf); if(pHist.length>60)pHist.shift();
+  }
+  if(!isNaN(vf)){vHist.push(vf); if(vHist.length>60)vHist.shift();}
+  drawChart();
+
+  setBadge('tankBadge',d.tank==='FULL'?'FULL (CLOSED)':(d.tank==='OPEN'?'OPEN (LOW)':'--'),d.tank==='FULL'?'b-full':'b-off');
+  setBadge('btnGBadge',d.btnG==='1'?'PRESSED':'IDLE',d.btnG==='1'?'b-on':'b-off');
+  setBadge('btnRBadge',d.btnR==='1'?'PRESSED':'IDLE',d.btnR==='1'?'b-err':'b-off');
+
+  setBadge('relayBadge',d.relay,d.relay==='ON'?'b-on':'b-off');
+  setBadge('ledGBadge',d.ledG,d.ledG==='ON'?'b-on':'b-off');
+  setBadge('ledRBadge',d.ledR,d.ledR==='ON'?'b-err':'b-off');
+  setBadge('buzBadge',d.buz,d.buz==='ON'?'b-warn':'b-off');
+  setBadge('espLedBadge',d.espLed?'ON':'OFF',d.espLed?'b-full':'b-off');
+
+  if(Date.now()>lockUntil){
+    document.getElementById('swRelay').checked=(d.relay==='ON');
+    document.getElementById('swLedG').checked=(d.ledG==='ON');
+    document.getElementById('swLedR').checked=(d.ledR==='ON');
+    document.getElementById('swBuz').checked=(d.buz==='ON');
+    document.getElementById('swEsp').checked=!!d.espLed;
+  }
+
+  renderHil(d.tests);
+}
+
+// Freshness watchdog if ESP8266 goes offline
+setInterval(()=>{
+  if(lastTelRecvAt>0 && (Date.now()-lastTelRecvAt)>6000){
+    document.getElementById('unoDot').className='dot bad';
+    document.getElementById('unoLinkTxt').textContent='ESP OFFLINE ('+Math.round((Date.now()-lastTelRecvAt)/1000)+'s)';
+  }
+},1000);
+
+function connectMqtt(cfg){
+  const errBox=document.getElementById('loginErr');
+  errBox.style.display='none';
+  if(client){try{client.end(true);}catch(e){}}
+
+  const url=`wss://${cfg.host.trim()}:${cfg.port}/mqtt`;
+  const clientId='BP_Web_'+Math.random().toString(16).slice(2,8);
+
+  client=mqtt.connect(url,{
+    clientId,
+    username:cfg.user,
+    password:cfg.pass,
+    clean:true,
+    reconnectPeriod:4000,
+    connectTimeout:8000
+  });
+
+  client.on('connect',()=>{
+    document.getElementById('loginView').style.display='none';
+    document.getElementById('dashView').style.display='block';
+    document.getElementById('mqttDot').className='dot ok';
+    document.getElementById('mqttTxt').textContent='CLOUD: CONNECTED';
+    client.subscribe(TOPIC_TEL);
+    client.subscribe(TOPIC_ACK);
+    addLog('Connected to HiveMQ Cloud ('+cfg.host+')');
+  });
+
+  client.on('reconnect',()=>{
+    document.getElementById('mqttDot').className='dot warn';
+    document.getElementById('mqttTxt').textContent='CLOUD: RECONNECTING';
+  });
+
+  client.on('error',(err)=>{
+    document.getElementById('mqttDot').className='dot bad';
+    document.getElementById('mqttTxt').textContent='CLOUD: AUTH/CONN ERR';
+    if(document.getElementById('loginView').style.display!=='none'){
+      errBox.textContent='Connection failed: '+(err.message||'Check Host, Port 8884, Username, or Password.');
+      errBox.style.display='block';
+      try{client.end(true);}catch(e){}
+    }
+    addLog('MQTT Error: '+(err.message||'connection failed'));
+  });
+
+  client.on('message',(topic,msg)=>{
+    const txt=msg.toString();
+    if(topic===TOPIC_TEL){
+      try{applyTelemetry(JSON.parse(txt));}catch(e){}
+    }else if(topic===TOPIC_ACK){
+      try{
+        const j=JSON.parse(txt);
+        addLog(j.ok?('OK: '+(j.ack||j.sent)):'TIMEOUT: '+j.sent);
+      }catch(e){addLog('ACK: '+txt);}
+    }
+  });
+}
+
+function handleLogin(ev){
+  ev.preventDefault();
+  const cfg={
+    host:document.getElementById('mHost').value.trim(),
+    port:parseInt(document.getElementById('mPort').value,10)||8884,
+    user:document.getElementById('mUser').value.trim(),
+    pass:document.getElementById('mPass').value
+  };
+  if(document.getElementById('mSave').checked){
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(cfg));
+  }else{
+    localStorage.removeItem(STORAGE_KEY);
+  }
+  connectMqtt(cfg);
+  return false;
+}
+
+function lockAndLogout(){
+  localStorage.removeItem(STORAGE_KEY);
+  if(client){try{client.end(true);}catch(e){} client=null;}
+  document.getElementById('dashView').style.display='none';
+  document.getElementById('loginView').style.display='block';
+  document.getElementById('mPass').value='';
+}
+
+function toggleSlider(target,on){
+  lockUntil=Date.now()+1400;
+  const act=(target==='esp')?'esp_led':(target+(on?'_on':'_off'));
+  sendCmd(act);
+}
+
+function sendCmd(act){
+  if(!client||!client.connected){addLog('Not connected to Cloud MQTT');return;}
+  addLog('TX -> '+act);
+  client.publish(TOPIC_CMD,act);
+}
+
+function syncClock(){
+  const n=new Date();
+  const hh=String(n.getHours()).padStart(2,'0');
+  const mm=String(n.getMinutes()).padStart(2,'0');
+  const ss=String(n.getSeconds()).padStart(2,'0');
+  sendCmd(`sync_rtc:${hh}:${mm}:${ss}`);
+}
+
+// Auto-connect if credentials saved in browser localStorage
+(function(){
+  try{
+    const saved=localStorage.getItem(STORAGE_KEY);
+    if(saved){
+      const cfg=JSON.parse(saved);
+      document.getElementById('mHost').value=cfg.host||'';
+      document.getElementById('mPort').value=cfg.port||8884;
+      document.getElementById('mUser').value=cfg.user||'';
+      document.getElementById('mPass').value=cfg.pass||'';
+      if(cfg.host&&cfg.user&&cfg.pass) connectMqtt(cfg);
+    }
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
