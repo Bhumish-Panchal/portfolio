@@ -96,18 +96,18 @@
 </head>
 <body>
 
-<!-- Password / HiveMQ Cloud Auth Gate -->
+<!-- Password / Cloud MQTT Auth Gate -->
 <div id="loginView" class="login-wrap">
   <h1>Motor Controller Cloud Access</h1>
-  <p>Enter your HiveMQ Cloud MQTT credentials to connect securely to your home pump controller from anywhere.</p>
+  <p>Enter your Cloud MQTT credentials to connect securely to your home pump controller from anywhere.</p>
   <form id="loginForm" onsubmit="return handleLogin(event)">
     <div class="fld">
-      <label for="mHost">HiveMQ Cluster Host</label>
-      <input id="mHost" type="text" placeholder="xxxxxxxx.s1.eu.hivemq.cloud" required>
+      <label for="mHost">MQTT Broker Host</label>
+      <input id="mHost" type="text" placeholder="xxxxxx.ala.asia-southeast1.emqxsl.com" required>
     </div>
     <div class="fld">
-      <label for="mPort">WebSocket TLS Port</label>
-      <input id="mPort" type="number" value="8884" required>
+      <label for="mPort">WebSocket TLS Port (EMQX: 8084)</label>
+      <input id="mPort" type="number" value="8084" required>
     </div>
     <div class="fld">
       <label for="mUser">MQTT Username</label>
@@ -134,7 +134,7 @@
   <div class="header">
     <div class="brand">
       <h1>Smart Water Motor Controller &bull; Cloud Dashboard</h1>
-      <p>bhumishpanchal.com &harr; HiveMQ Cloud TLS &harr; ESP8266 &harr; Arduino Uno</p>
+      <p>bhumishpanchal.com &harr; Cloud MQTT TLS &harr; ESP8266 &harr; Arduino Uno</p>
     </div>
     <div class="pills">
       <div class="pill"><span id="mqttDot" class="dot warn"></span><span id="mqttTxt">MQTT: CONNECTING</span></div>
@@ -460,7 +460,7 @@ function connectMqtt(cfg){
     document.getElementById('mqttTxt').textContent='CLOUD: CONNECTED';
     client.subscribe(TOPIC_TEL);
     client.subscribe(TOPIC_ACK);
-    addLog('Connected to HiveMQ Cloud ('+cfg.host+')');
+    addLog('Connected to Cloud MQTT ('+cfg.host+')');
   });
 
   client.on('reconnect',()=>{
@@ -472,7 +472,7 @@ function connectMqtt(cfg){
     document.getElementById('mqttDot').className='dot bad';
     document.getElementById('mqttTxt').textContent='CLOUD: AUTH/CONN ERR';
     if(document.getElementById('loginView').style.display!=='none'){
-      errBox.textContent='Connection failed: '+(err.message||'Check Host, Port 8884, Username, or Password.');
+      errBox.textContent='Connection failed: '+(err.message||'Check Host, Port 8084, Username, or Password.');
       errBox.style.display='block';
       try{client.end(true);}catch(e){}
     }
@@ -496,7 +496,7 @@ function handleLogin(ev){
   ev.preventDefault();
   const cfg={
     host:document.getElementById('mHost').value.trim(),
-    port:parseInt(document.getElementById('mPort').value,10)||8884,
+    port:parseInt(document.getElementById('mPort').value,10)||8084,
     user:document.getElementById('mUser').value.trim(),
     pass:document.getElementById('mPass').value
   };
@@ -544,7 +544,7 @@ function syncClock(){
     if(saved){
       const cfg=JSON.parse(saved);
       document.getElementById('mHost').value=cfg.host||'';
-      document.getElementById('mPort').value=cfg.port||8884;
+      document.getElementById('mPort').value=cfg.port||8084;
       document.getElementById('mUser').value=cfg.user||'';
       document.getElementById('mPass').value=cfg.pass||'';
       if(cfg.host&&cfg.user&&cfg.pass) connectMqtt(cfg);
