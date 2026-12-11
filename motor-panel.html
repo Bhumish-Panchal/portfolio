@@ -68,6 +68,16 @@
   .b-warn{background:rgba(245,158,11,.18);color:#fbbf24;border:1px solid rgba(245,158,11,.4)}
   .b-full{background:rgba(56,189,248,.18);color:#38bdf8;border:1px solid rgba(56,189,248,.4)}
 
+  .sw-wrap{display:flex;align-items:center;gap:10px}
+  .switch{position:relative;display:inline-block;width:54px;height:28px;flex-shrink:0}
+  .switch input{opacity:0;width:0;height:0}
+  .slider{position:absolute;cursor:pointer;inset:0;background:#334155;border-radius:999px;transition:.2s;border:1px solid var(--border)}
+  .slider:before{position:absolute;content:"";height:20px;width:20px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.2s}
+  input:checked + .slider{background:var(--green)}
+  input.blu-sw:checked + .slider{background:var(--blue)}
+  input.amb-sw:checked + .slider{background:var(--amber)}
+  input:checked + .slider:before{transform:translateX(26px)}
+
   button,.btn-link{border:none;border-radius:8px;padding:8px 13px;font-size:12px;font-weight:600;cursor:pointer;color:#fff;transition:.12s;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
   button:active{transform:scale(.97)}
   .btn-b{background:var(--blue)}.btn-g{background:var(--green)}.btn-a{background:var(--amber)}.btn-r{background:var(--red)}
@@ -153,6 +163,7 @@
       <span>Today's Operational Summary</span>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn-g" onclick="requestCsvExport()">Download 6-Month CSV (Excel)</button>
+        <button class="btn-a" onclick="if(confirm('Clear all saved Flash CSV logs?'))sendCmd('clear_csv')">Clear Flash Logs</button>
         <button class="btn-r" onclick="if(confirm('Reset today counters?'))sendCmd('clr_stats')">Reset Today</button>
       </div>
     </div>
@@ -187,19 +198,30 @@
       <div class="io-list">
         <div class="io-row">
           <div><div class="io-name">K1 Pass-Through Relay (D7)</div><div class="io-pin" id="k1Txt">Status: --</div></div>
-          <div style="display:flex;gap:6px"><button class="btn-g" onclick="sendCmd('relay_on')">RESTORE ON</button><button class="btn-r" onclick="sendCmd('relay_off')">CUTOFF OFF</button></div>
+          <div class="sw-wrap">
+            <span id="k1Badge" class="badge b-off">--</span>
+            <label class="switch"><input id="swK1" type="checkbox" onchange="toggleSw('relay',this.checked)"><span class="slider"></span></label>
+          </div>
         </div>
         <div class="io-row">
           <div><div class="io-name">Optional Tank Full Pulse Float (D3)</div><div class="io-pin" id="tnkOptTxt">Status: --</div></div>
-          <div style="display:flex;gap:6px"><button class="btn-g" onclick="sendCmd('tank_on')">INSTALLED</button><button class="btn-s" onclick="sendCmd('tank_off')">NOT INSTALLED</button></div>
+          <div class="sw-wrap">
+            <span id="tnkOptBadge" class="badge b-off">--</span>
+            <label class="switch"><input id="swTank" class="blu-sw" type="checkbox" onchange="toggleSw('tank',this.checked)"><span class="slider"></span></label>
+          </div>
         </div>
         <div class="io-row">
           <div><div class="io-name">Home Wi-Fi Router Mode</div><div class="io-pin" id="wifiModeTxt">Mode: --</div></div>
           <div style="display:flex;gap:6px"><button class="btn-b" onclick="sendCmd('wifi_auto')">AUTO</button><button class="btn-s" onclick="sendCmd('wifi_1')">TP-LINK</button><button class="btn-s" onclick="sendCmd('wifi_2')">AirFiber</button></div>
         </div>
         <div class="io-row">
-          <div><div class="io-name">Buzzer Alert</div><div class="io-pin" id="buzTxt">Status: --</div></div>
-          <div style="display:flex;gap:6px"><button class="btn-g" onclick="sendCmd('buz_en_1')">Enable</button><button class="btn-a" onclick="sendCmd('buz_mute')">Mute</button><button class="btn-r" onclick="sendCmd('buz_en_0')">Off</button><button class="btn-b" onclick="sendCmd('beep')">Beep</button></div>
+          <div><div class="io-name">Buzzer Alert (D8)</div><div class="io-pin" id="buzTxt">Status: --</div></div>
+          <div class="sw-wrap">
+            <button class="btn-a" onclick="sendCmd('buz_mute')">Mute</button>
+            <button class="btn-b" onclick="sendCmd('beep')">Beep</button>
+            <span id="buzBadge" class="badge b-off">--</span>
+            <label class="switch"><input id="swBuz" class="amb-sw" type="checkbox" onchange="toggleSw('buz',this.checked)"><span class="slider"></span></label>
+          </div>
         </div>
         <div class="io-row">
           <div><div class="io-name">Dry-Run Threshold (W) &amp; Grace (s)</div><div class="io-pin">Saved to Arduino EEPROM</div></div>
@@ -214,7 +236,8 @@
           <div class="io-name">Google Apps Script URL <span class="io-pin" id="gsBadge">(optional live Google Sheets backup)</span></div>
           <div style="display:flex;gap:6px;margin-top:6px">
             <input id="gsUrlIn" class="in-sm" type="text" placeholder="https://script.google.com/macros/s/.../exec">
-            <button class="btn-g" onclick="sendCmd('set_gs:'+document.getElementById('gsUrlIn').value)">Save URL</button>
+            <button class="btn-g" onclick="sendCmd('set_gs:'+document.getElementById('gsUrlIn').value)">Save</button>
+            <button class="btn-b" onclick="sendCmd('test_gs')">Test Row</button>
           </div>
         </div>
       </div>
@@ -264,7 +287,7 @@ const TOPIC_HIST='bhumish/motor/history';
 const TOPIC_CSV='bhumish/motor/csv';
 
 const pHist=[], vHist=[];
-let client=null, lastTelRecvAt=0, csvChunks=[], csvActive=false;
+let client=null, lastTelRecvAt=0, lockUntil=0, csvChunks=[], csvActive=false;
 
 function addLog(msg){
   const b=document.getElementById('logBox');
@@ -330,8 +353,16 @@ function applyTelemetry(d){
   drawChart();
 
   document.getElementById('k1Txt').textContent=`Pass-Through Relay: ${d.relay}`;
-  document.getElementById('tnkOptTxt').textContent=`Option: ${d.tankEn?'INSTALLED (Active)':'NOT INSTALLED'}`;
+  setBadge('k1Badge', d.relay==='ON'?'ON':'CUTOFF', d.relay==='ON'?'b-on':'b-err');
+  document.getElementById('tnkOptTxt').textContent=`Option: ${d.tankEn?'INSTALLED':'NOT INSTALLED'}`;
+  setBadge('tnkOptBadge', d.tankEn?'INSTALLED':'OFF', d.tankEn?'b-full':'b-off');
   document.getElementById('buzTxt').textContent=`Buzzer: ${d.buzEn?'ENABLED':'DISABLED'}`;
+  setBadge('buzBadge', d.buzEn?'ON':'OFF', d.buzEn?'b-warn':'b-off');
+  if(Date.now()>lockUntil){
+    document.getElementById('swK1').checked=(d.relay==='ON');
+    document.getElementById('swTank').checked=!!d.tankEn;
+    document.getElementById('swBuz').checked=!!d.buzEn;
+  }
   document.getElementById('gsBadge').textContent=d.gsSet?'(URL Configured)':'(Not set yet)';
   if(document.activeElement.id!=='dryWIn')document.getElementById('dryWIn').value=d.dryW;
   if(document.activeElement.id!=='graceIn')document.getElementById('graceIn').value=d.graceS;
@@ -443,6 +474,13 @@ function lockAndLogout(){
   document.getElementById('dashView').style.display='none';
   document.getElementById('loginView').style.display='block';
   document.getElementById('mPass').value='';
+}
+
+function toggleSw(kind,on){
+  lockUntil=Date.now()+1800;
+  if(kind==='relay') sendCmd(on?'relay_on':'relay_off');
+  else if(kind==='tank') sendCmd(on?'tank_on':'tank_off');
+  else if(kind==='buz') sendCmd(on?'buz_en_1':'buz_en_0');
 }
 
 function sendCmd(act){
